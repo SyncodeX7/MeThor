@@ -1,0 +1,10 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --with python3
+
+override_dh_auto_build:
+	python3 -m build --no-isolation
+
+override_dh_auto_install:
+	python3 -m installer --destdir=debian/methor dist/*.whl

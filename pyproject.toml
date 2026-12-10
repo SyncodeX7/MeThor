@@ -9,7 +9,7 @@ description = "Encrypted-traffic metadata forensics CLI: live capture, TLS SNI, 
 readme = "README.md"
 requires-python = ">=3.8"
 authors = [{ name = "SyncodeX7" }]
-license = { text = "MIT" }
+license = { text = "GPL-3.0-or-later" }
 dependencies = ["click>=8.0", "rich>=13.0"]
 
 [project.scripts]
