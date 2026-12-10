@@ -1,0 +1,23 @@
+[
+  {
+    "indicator": "5.6.7.8",
+    "family": "c2",
+    "confidence": 0.9,
+    "source": "example-feed",
+    "ip": "5.6.7.8"
+  },
+  {
+    "indicator": "evil.com",
+    "family": "malware",
+    "confidence": 0.85,
+    "source": "example-feed",
+    "sni": "evil.com"
+  },
+  {
+    "indicator": "70964a1cc28ea445fb537d16f6fbf3a2",
+    "family": "cobalt-strike",
+    "confidence": 0.95,
+    "source": "example-feed",
+    "ja3": "70964a1cc28ea445fb537d16f6fbf3a2"
+  }
+]

@@ -1,0 +1,16 @@
+version: "3.8"
+
+services:
+  methor:
+    build: .
+    image: methor:latest
+    container_name: methor
+    cap_add:
+      - NET_RAW
+    network_mode: host
+    volumes:
+      - ./captures:/captures:ro
+      - ./intel:/intel:ro
+      - ./rules:/rules:ro
+      - ./output:/output
+    command: scan /captures/traffic.pcap --format json --threat-intel /intel --rules /rules --output /output/result.json

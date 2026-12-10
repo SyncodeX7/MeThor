@@ -1,0 +1,47 @@
+[
+  {
+    "name": "cobalt-strike-beacon",
+    "severity": "critical",
+    "tags": ["c2", "beacon"],
+    "description": "Detects Cobalt Strike-like TLS beaconing by JA3 and regular timing",
+    "conditions": {
+      "ja3": "2000e769a50906132b189376367adcca",
+      "beaconing": true,
+      "min_packets": 5
+    },
+    "action": "alert"
+  },
+  {
+    "name": "dohtunnel-exfil",
+    "severity": "high",
+    "tags": ["doh", "exfil"],
+    "description": "Detects DNS-over-HTTPS used for data exfiltration",
+    "conditions": {
+      "doh": true,
+      "exfil": true,
+      "dst_port": 443
+    },
+    "action": "alert"
+  },
+  {
+    "name": "known-malicious-sni",
+    "severity": "medium",
+    "tags": ["sni", "malware"],
+    "description": "Matches known malicious SNI patterns",
+    "conditions": {
+      "sni": "*.evil-domain.com"
+    },
+    "action": "alert"
+  },
+  {
+    "name": "high-anomaly-flow",
+    "severity": "medium",
+    "tags": ["anomaly"],
+    "description": "Flows with high statistical anomaly score",
+    "conditions": {
+      "anomaly_score_min": 0.8,
+      "min_packets": 10
+    },
+    "action": "warn"
+  }
+]

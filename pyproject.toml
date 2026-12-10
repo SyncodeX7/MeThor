@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "methor"
-version = "0.1.0"
-description = "Encrypted-traffic metadata forensics CLI: TLS SNI, JA3/JA4, flow stats, threat-intel correlation"
+version = "0.2.0"
+description = "Encrypted-traffic metadata forensics CLI: live capture, TLS SNI, JA3/JA4/JA4S, anomaly detection, YARA rules, threat-intel correlation"
 readme = "README.md"
 requires-python = ">=3.8"
 authors = [{ name = "SyncodeX7" }]
 license = { text = "MIT" }
-dependencies = ["click>=8.0"]
+dependencies = ["click>=8.0", "rich>=13.0"]
 
 [project.scripts]
 methor = "methor.cli:cli"

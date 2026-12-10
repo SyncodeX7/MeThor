@@ -1,6 +1,8 @@
 import math
 import hashlib
-from .pcap import PROTO_TCP, parse_frame, parse_ip, parse_tcp, parse_tls_clienthello, ja3, ja4, TLS_VERSIONS
+from collections import Counter
+from .pcap import PROTO_TCP, parse_frame, parse_ip, parse_tcp, parse_tls_clienthello, TLS_VERSIONS
+from .fingerprint import ja3, ja4, ja4s
 
 
 def flow_key(ip, sport, dport):
@@ -30,12 +32,37 @@ class Flow:
         self.rev_packets = 0
         self.sni = None
         self.tls_version = None
+        self.alpn = []
         self.ja3 = None
         self.ja4 = None
+        self.ja4s = None
         self.clienthello_seen = False
         self.timestamps = []
         self.sizes = []
         self.directions = []
+
+    @property
+    def src_ip(self):
+        return self.key[0]
+
+    @property
+    def src_port(self):
+        return self.key[1]
+
+    @property
+    def dst_ip(self):
+        return self.key[2]
+
+    @property
+    def dst_port(self):
+        return self.key[3]
+
+    @property
+    def protocol(self):
+        return self.key[4]
+
+    def flow_id(self):
+        return hashlib.md5(("%s:%d:%s:%d:%d" % self.key).encode()).hexdigest()[:12]
 
     def add(self, ts, length, direction):
         self.packets.append((ts, length, direction))
@@ -56,23 +83,27 @@ class Flow:
     def iat(self):
         if len(self.timestamps) < 2:
             return []
-        return [self.timestamps[i+1] - self.timestamps[i] for i in range(len(self.timestamps)-1)]
+        return [self.timestamps[i + 1] - self.timestamps[i] for i in range(len(self.timestamps) - 1)]
 
     def stats(self):
         sizes = self.sizes
         iats = self.iat()
         dur = self.duration()
+        total = sum(sizes)
+
         def mean(xs):
-            return sum(xs)/len(xs) if xs else 0.0
+            return sum(xs) / len(xs) if xs else 0.0
+
         def std(xs, m):
             if not xs:
                 return 0.0
-            return math.sqrt(sum((x-m)**2 for x in xs)/len(xs))
+            return math.sqrt(sum((x - m) ** 2 for x in xs) / len(xs))
+
         sm = mean(sizes)
         im = mean(iats)
         return {
             "packets": len(sizes),
-            "bytes": sum(sizes),
+            "bytes": total,
             "duration": dur,
             "fwd_packets": self.fwd_packets,
             "rev_packets": self.rev_packets,
@@ -86,8 +117,9 @@ class Flow:
             "iat_std": std(iats, im),
             "iat_min": min(iats) if iats else 0,
             "iat_max": max(iats) if iats else 0,
-            "bytes_per_second": (sum(sizes)/dur) if dur > 0 else 0,
-            "packets_per_second": (len(sizes)/dur) if dur > 0 else 0,
+            "bytes_per_second": (total / dur) if dur > 0 else 0,
+            "packets_per_second": (len(sizes) / dur) if dur > 0 else 0,
+            "fwd_ratio": (self.fwd_bytes / total) if total else 0,
         }
 
     def size_pattern(self):
@@ -96,21 +128,21 @@ class Flow:
             return []
         ratios = []
         for i in range(1, len(sizes)):
-            prev = sizes[i-1]
-            ratios.append(round(sizes[i]/prev, 3) if prev else 0.0)
+            prev = sizes[i - 1]
+            ratios.append(round(sizes[i] / prev, 3) if prev else 0.0)
         return ratios
 
     def timing_pattern(self):
         iats = self.iat()
         if not iats:
             return []
-        m = sum(iats)/len(iats)
-        return [round(x/m, 3) if m else 0.0 for x in iats]
+        m = sum(iats) / len(iats)
+        return [round(x / m, 3) if m else 0.0 for x in iats]
 
     def to_dict(self):
         k = self.key
         return {
-            "flow_id": hashlib.md5(("%s:%d:%s:%d:%d" % (k[0], k[1], k[2], k[3], k[4])).encode()).hexdigest()[:12],
+            "flow_id": self.flow_id(),
             "src_ip": k[0],
             "src_port": k[1],
             "dst_ip": k[2],
@@ -118,16 +150,30 @@ class Flow:
             "protocol": k[4],
             "tls_version": TLS_VERSIONS.get(self.tls_version, str(self.tls_version)) if self.tls_version else None,
             "sni": self.sni,
+            "alpn": self.alpn,
             "ja3": self.ja3,
             "ja4": self.ja4,
+            "ja4s": self.ja4s,
             **self.stats(),
             "size_pattern": self.size_pattern()[:20],
             "timing_pattern": self.timing_pattern()[:20],
         }
 
+    def fingerprint_str(self):
+        parts = []
+        if self.ja3:
+            parts.append("ja3=%s" % self.ja3)
+        if self.ja4:
+            parts.append("ja4=%s" % self.ja4)
+        if self.ja4s:
+            parts.append("ja4s=%s" % self.ja4s)
+        if self.sni:
+            parts.append("sni=%s" % self.sni)
+        return "|".join(parts)
+
 
 def read_flows(pcap_path, max_flows=None):
-    from .pcap import PcapReader, PROTO_TCP
+    from .pcap import PcapReader
     flows = {}
     order = []
     with PcapReader(pcap_path) as reader:
@@ -158,33 +204,8 @@ def read_flows(pcap_path, max_flows=None):
                     f.clienthello_seen = True
                     f.tls_version = ch["tls_version"]
                     f.sni = ch["sni"]
+                    f.alpn = ch["alpn"]
                     f.ja3 = ja3(ch)
                     f.ja4 = ja4(ch)
+                    f.ja4s = ja4s(ch)
     return [flows[k] for k in order]
-
-
-def fingerprint(flow):
-    f = flow.stats()
-    sig = []
-    if f["packets"] >= 3:
-        sp = flow.size_pattern()
-        tp = flow.timing_pattern()
-        sig.append("size_ratio=%s" % ",".join(str(x) for x in sp[:8]))
-        sig.append("iat_ratio=%s" % ",".join(str(x) for x in tp[:8]))
-    if flow.ja3:
-        sig.append("ja3=%s" % flow.ja3)
-    if flow.ja4:
-        sig.append("ja4=%s" % flow.ja4)
-    if flow.sni:
-        sig.append("sni=%s" % flow.sni)
-    return "|".join(sig)
-
-
-def classify(size_bytes):
-    if size_bytes < 200:
-        return "tiny"
-    if size_bytes < 1000:
-        return "small"
-    if size_bytes < 5000:
-        return "medium"
-    return "large"
