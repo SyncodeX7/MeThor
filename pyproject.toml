@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "methor"
+version = "0.1.0"
+description = "Encrypted-traffic metadata forensics CLI: TLS SNI, JA3/JA4, flow stats, threat-intel correlation"
+readme = "README.md"
+requires-python = ">=3.8"
+authors = [{ name = "SyncodeX7" }]
+license = { text = "MIT" }
+dependencies = ["click>=8.0"]
+
+[project.scripts]
+methor = "methor.cli:cli"
+
+[tool.setuptools.packages.find]
+include = ["methor*"]
